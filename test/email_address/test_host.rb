@@ -1,5 +1,6 @@
 require_relative "../test_helper"
 require "bundler"
+require "minitest/mock"
 require "open3"
 require "rbconfig"
 
@@ -21,6 +22,16 @@ class TestHost < MiniTest::Test
     assert_instance_of FalseClass, a.dns_enabled?
     a = EmailAddress::Host.new("example.com", dns_lookup: :off)
     assert_instance_of FalseClass, a.dns_enabled?
+  end
+
+  # getaddrinfo can open a UDP socket to each address, so only DNS queries are allowed
+  def test_dns_a_record_without_getaddrinfo
+    Addrinfo.stub(:getaddrinfo, ->(*) { flunk "used Addrinfo.getaddrinfo" }) do
+      records = EmailAddress::Host.new("gmail.com").dns_a_record
+      assert records.size > 0
+      assert records.all? { |r| r.is_a?(Addrinfo) && r.ip? }
+      assert_equal [], EmailAddress::Host.new("no-such-host.invalid").dns_a_record
+    end
   end
 
   def test_foreign_host

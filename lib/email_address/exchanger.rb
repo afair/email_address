@@ -7,6 +7,10 @@ module EmailAddress
   class Exchanger
     include Enumerable
 
+    # Seconds to wait for each try of an address lookup, unless :dns_timeout is set.
+    # This matches the usual getaddrinfo limits. The Resolv default can wait 75 seconds.
+    ADDRESS_TIMEOUTS = [5, 5].freeze
+
     def self.cached(host, config = {})
       @host_cache ||= {}
       @cache_size ||= ENV["EMAIL_ADDRESS_CACHE_SIZE"].to_i || 100
@@ -66,15 +70,18 @@ module EmailAddress
           []
         end
 
+        # Not IPSocket.getaddress: it uses getaddrinfo, which can also open a UDP socket
+        # to each address to sort them for connecting. We only need the DNS answer.
+        dns.timeouts = @config[:dns_timeout] || ADDRESS_TIMEOUTS
         records = ress.map { |r|
           if r.exchange.to_s > " "
-            [r.exchange.to_s, IPSocket.getaddress(r.exchange.to_s), r.preference]
+            [r.exchange.to_s, dns.getaddress(r.exchange.to_s).to_s, r.preference]
           end
         }
         records.compact
       }
     # not found, but could also mean network not work or it could mean one record doesn't resolve an address
-    rescue SocketError
+    rescue SocketError, Resolv::ResolvError, Resolv::ResolvTimeout
       [["example.com", "0.0.0.0", 1]]
     end
 

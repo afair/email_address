@@ -325,11 +325,17 @@ module EmailAddress
       true
     end
 
-    # Returns: [official_hostname, alias_hostnames, address_family, *address_list]
+    # Returns an array of Addrinfo, one for each address of the host, or [] if not found.
+    # The names are looked up with Resolv, not Addrinfo.getaddrinfo, which can also open a
+    # UDP socket to each address to sort them for connecting.
     def dns_a_record
       @_dns_a_record = "0.0.0.0" if @config[:dns_lookup] == :off
-      @_dns_a_record ||= Addrinfo.getaddrinfo(dns_name, 80) # Port 80 for A rec, 25 for MX
-    rescue SocketError # not found, but could also mean network not work
+      @_dns_a_record ||= Resolv::DNS.open { |dns|
+        dns.timeouts = @config[:dns_timeout] || Exchanger::ADDRESS_TIMEOUTS
+        dns.getaddresses(dns_name).map { |ip| Addrinfo.tcp(ip.to_s, 80) } # Port 80 for A rec, 25 for MX
+      }
+    # not found, but could also mean network not work
+    rescue SocketError, Resolv::ResolvError, Resolv::ResolvTimeout
       @_dns_a_record ||= []
     end
 
