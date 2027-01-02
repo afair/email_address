@@ -148,7 +148,7 @@ module EmailAddress
     def parse_comment(raw)
       c = nil
       if raw =~ /\A\((.+?)\)(.+)\z/
-        c, raw = [$2, $1]
+        raw, c = [$2, $1]
       end
       if raw =~ /\A(.+)\((.+?)\)\z/
         raw, c = [$1, $2]
