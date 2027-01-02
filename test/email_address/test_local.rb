@@ -73,6 +73,15 @@ class TestLocal < MiniTest::Test
     assert_equal "can1", EmailAddress::Local.new(%{"can1(commment)"}).format(:conventional)
   end
 
+  def test_comment
+    l = EmailAddress::Local.new("(work)bob+tag")
+    assert_equal ["bob", "tag", "work"], [l.mailbox, l.tag, l.comment]
+    l = EmailAddress::Local.new("bob+tag(work)")
+    assert_equal ["bob", "tag", "work"], [l.mailbox, l.tag, l.comment]
+    l = EmailAddress::Local.new("(first)bob(last)")
+    assert_equal ["bob", "last"], [l.mailbox, l.comment]
+  end
+
   def test_redacted
     l = "{bea3f3560a757f8142d38d212a931237b218eb5e}"
     assert EmailAddress::Local.redacted?(l), "redacted? #{l}"
